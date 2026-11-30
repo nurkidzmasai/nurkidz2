@@ -1,0 +1,631 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0b2a3c" />
+  <title>NurKidz Staff Portal</title>
+
+  <!-- Tailwind: ready-made styles -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Lucide: icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Font -->
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <style>
+    /* Basic page style */
+    * { -webkit-tap-highlight-color: transparent; }
+    body { font-family: 'Plus Jakarta Sans', -apple-system, sans-serif; }
+
+    /* Main brand colour (dark navy to teal) */
+    .brand-bg { background: linear-gradient(135deg, #0b2a3c 0%, #0f4c5c 55%, #0d9488 100%); }
+
+    /* Menu slide animation */
+    .drawer-transition { transition: transform .3s ease; }
+
+    /* Carousel: each slide fades in and out */
+    .slide { position: absolute; inset: 0; opacity: 0; transition: opacity 1s ease; }
+    .slide.active { opacity: 1; }
+
+    /* Moving photo effect (slow zoom) */
+    .slide.active .moving { animation: zoom 8s ease-out forwards; }
+    @keyframes zoom { from { transform: scale(1); } to { transform: scale(1.12) translate(-1%, -1%); } }
+
+    /* Moving photo strip (scrolls from right to left) */
+    .strip { display: flex; width: max-content; animation: scroll 40s linear infinite; }
+    .strip:hover { animation-play-state: paused; }
+    @keyframes scroll { to { transform: translateX(-50%); } }
+
+    /* Soft floating circles on dark backgrounds */
+    .orb { position: absolute; border-radius: 999px; filter: blur(50px); opacity: .35; animation: float 9s ease-in-out infinite alternate; pointer-events: none; }
+    @keyframes float { to { transform: translate(30px, -30px) scale(1.15); } }
+
+    /* Card lifts up when the mouse is over it */
+    .card { transition: transform .2s, box-shadow .2s, border-color .2s; }
+    .card:hover { transform: translateY(-4px); box-shadow: 0 18px 35px -18px rgba(11,42,60,.35); border-color: #0d9488; }
+
+    /* Turn off movement for users who prefer less motion */
+    @media (prefers-reduced-motion: reduce) {
+      .strip, .orb, .slide.active .moving { animation: none !important; }
+      .strip { width: auto; overflow-x: auto; }
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen">
+
+  <!-- ===== 1. LOGIN SCREEN ===== -->
+  <div id="mainLoginScreen" class="fixed inset-0 z-50 brand-bg overflow-y-auto">
+    <div class="orb w-72 h-72 bg-teal-300 -top-10 -left-10"></div>
+    <div class="orb w-80 h-80 bg-amber-300 bottom-0 right-0"></div>
+
+    <div class="relative min-h-full max-w-5xl mx-auto grid lg:grid-cols-2 items-center gap-10 p-5">
+      <!-- Company message (big screens only) -->
+      <div class="hidden lg:block text-white">
+        <p class="text-teal-200 text-xs font-bold tracking-[.25em] uppercase">NurKidz Therapy Centre</p>
+        <h2 class="text-5xl font-extrabold leading-tight mt-4">Every child.<br>Every step.</h2>
+        <p class="text-slate-200 mt-5 max-w-sm">One workspace for daily operations, records and team updates.</p>
+      </div>
+
+      <!-- Login box -->
+      <div class="bg-white w-full max-w-md mx-auto rounded-3xl shadow-2xl p-7 sm:p-9">
+        <div class="w-14 h-14 brand-bg text-white rounded-2xl flex items-center justify-center mb-4">
+          <i data-lucide="baby" class="w-8 h-8"></i>
+        </div>
+        <h1 class="text-2xl font-extrabold text-slate-900">NurKidz Staff Portal</h1>
+        <p class="text-sm text-slate-500 mt-1 mb-6">Sign in to access daily operations and modules</p>
+
+        <form id="primaryLoginForm" class="space-y-4">
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-500">Staff ID or Email
+            <input type="text" id="staffUser" required autocomplete="username" placeholder="e.g. staff@nurkidz.com"
+              class="mt-1 w-full px-4 py-3 border border-slate-200 rounded-xl text-sm font-medium normal-case tracking-normal focus:outline-none focus:ring-2 focus:ring-teal-500" />
+          </label>
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-500">Password
+            <input type="password" id="staffPass" required autocomplete="current-password" placeholder="••••••••"
+              class="mt-1 w-full px-4 py-3 border border-slate-200 rounded-xl text-sm font-medium tracking-normal focus:outline-none focus:ring-2 focus:ring-teal-500" />
+          </label>
+          <p id="primaryLoginError" class="text-xs text-red-600 hidden font-semibold">Invalid credentials. Please try again.</p>
+          <button type="submit" class="w-full brand-bg text-white font-bold py-3.5 rounded-xl shadow-lg hover:opacity-90">Sign In to Portal</button>
+        </form>
+        <p id="demoNote" class="text-center text-xs text-slate-400 mt-5">Demo Login: use any Staff ID and password</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== 2. MAIN WEBSITE (shown after login) ===== -->
+  <div id="appShell" class="hidden">
+
+    <!-- Top bar -->
+    <header class="bg-white/95 backdrop-blur border-b border-slate-200 sticky top-0 z-30">
+      <div class="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <button onclick="toggleDrawer()" class="p-2 -ml-2 rounded-xl hover:bg-slate-100" aria-label="Open Menu">
+            <i data-lucide="menu" class="w-6 h-6"></i>
+          </button>
+          <div class="w-9 h-9 brand-bg text-white rounded-xl flex items-center justify-center font-extrabold">N</div>
+          <div>
+            <span class="font-extrabold text-slate-900 block leading-none">NurKidz</span>
+            <span class="text-[11px] text-teal-700 font-semibold">Staff Workspace</span>
+          </div>
+        </div>
+
+        <!-- Tabs (big screens) -->
+        <nav class="hidden md:flex gap-1 bg-slate-100 p-1 rounded-xl text-sm font-bold">
+          <button data-tab="home" onclick="showTab('home')" class="px-5 py-2 rounded-lg">Home</button>
+          <button data-tab="album" onclick="showTab('album')" class="px-5 py-2 rounded-lg">Picture Album</button>
+        </nav>
+
+        <div class="flex items-center gap-2">
+          <span id="loggedInUserBadge" class="hidden sm:inline-block max-w-[160px] truncate text-xs font-semibold bg-teal-50 text-teal-800 px-3 py-1.5 rounded-full">Staff</span>
+          <button onclick="logoutPrimary()" class="text-xs font-semibold text-slate-500 hover:text-red-600 flex items-center gap-1 p-2">
+            <i data-lucide="log-out" class="w-4 h-4"></i> Logout
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Side menu (hamburger) -->
+    <div id="drawerBackdrop" onclick="toggleDrawer()" class="fixed inset-0 bg-slate-900/50 z-40 hidden"></div>
+    <aside id="navDrawer" class="fixed inset-y-0 left-0 w-72 bg-white z-50 shadow-2xl -translate-x-full invisible drawer-transition flex flex-col">
+      <div class="p-4 brand-bg text-white flex items-center justify-between">
+        <span class="font-bold">NurKidz Menu</span>
+        <button onclick="toggleDrawer()" class="p-1" aria-label="Close Menu"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div class="p-3 overflow-y-auto flex-1">
+        <button onclick="showTab('home'); toggleDrawer()" class="w-full flex items-center gap-3 px-3 py-3 rounded-xl text-sm font-semibold hover:bg-slate-100"><i data-lucide="home" class="w-5 h-5 text-teal-700"></i> Home</button>
+        <button onclick="showTab('album'); toggleDrawer()" class="w-full flex items-center gap-3 px-3 py-3 rounded-xl text-sm font-semibold hover:bg-slate-100"><i data-lucide="images" class="w-5 h-5 text-teal-700"></i> Picture Album</button>
+        <p class="px-3 pt-4 pb-2 text-[11px] font-bold uppercase tracking-wider text-slate-400">All 9 Modules</p>
+        <div id="drawerNavList" class="space-y-1"></div>
+      </div>
+    </aside>
+
+    <main class="max-w-7xl mx-auto px-4 py-6">
+
+      <!-- ===== HOME TAB ===== -->
+      <section id="homeTab">
+        <!-- Welcome banner -->
+        <div class="relative overflow-hidden brand-bg rounded-3xl p-6 sm:p-8 text-white mb-5">
+          <div class="orb w-56 h-56 bg-teal-200 -top-16 right-10"></div>
+          <div class="relative flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+            <div>
+              <p id="todayDate" class="text-teal-200 text-xs font-bold uppercase tracking-widest"></p>
+              <h2 id="welcomeGreeting" class="text-2xl sm:text-4xl font-extrabold mt-2 break-all">Hello, Staff!</h2>
+              <p class="text-slate-200 text-sm mt-2">Here are today's updates and your work modules.</p>
+            </div>
+            <button onclick="photoInput.click()" class="self-start bg-white text-slate-900 font-bold text-sm px-5 py-3 rounded-xl flex items-center gap-2 shadow-lg">
+              <i data-lucide="image-plus" class="w-4 h-4"></i> Update Daily Picture
+            </button>
+          </div>
+        </div>
+
+        <!-- Photo carousel -->
+        <div class="flex items-end justify-between mb-3">
+          <h3 class="text-lg font-extrabold text-slate-900">Daily Picture Updates</h3>
+          <span id="photoCount" class="text-xs font-semibold text-slate-500"></span>
+        </div>
+        <div id="carousel" class="relative h-72 sm:h-[440px] rounded-3xl overflow-hidden bg-slate-800 shadow-xl">
+          <div id="slides" class="absolute inset-0 cursor-pointer" role="button" tabindex="0" aria-label="Click to add a new picture"></div>
+          <button onclick="moveSlide(-1)" class="absolute left-3 top-1/2 -translate-y-1/2 bg-white/90 rounded-full p-2 shadow" aria-label="Previous"><i data-lucide="chevron-left" class="w-5 h-5"></i></button>
+          <button onclick="moveSlide(1)" class="absolute right-3 top-1/2 -translate-y-1/2 bg-white/90 rounded-full p-2 shadow" aria-label="Next"><i data-lucide="chevron-right" class="w-5 h-5"></i></button>
+          <button id="pauseBtn" onclick="togglePause()" class="absolute top-3 right-3 bg-black/50 text-white text-xs font-bold px-3 py-1.5 rounded-full">Pause</button>
+          <div id="dots" class="absolute bottom-3 inset-x-0 flex justify-center gap-1.5"></div>
+        </div>
+        <p class="text-xs text-slate-500 mt-2">Click the picture to add a new one. The slideshow shows the latest 10.</p>
+        <p id="photoStatus" role="status" class="text-sm font-semibold text-teal-800 mt-1"></p>
+        <input type="file" id="photoInput" accept="image/*" multiple class="hidden" />
+
+        <!-- Moving photo strip (appears when there are 4 or more photos) -->
+        <div id="stripBox" class="hidden overflow-hidden rounded-2xl mt-4"><div id="photoStrip" class="strip"></div></div>
+
+        <!-- Normal modules -->
+        <div class="flex items-center justify-between mt-10 mb-4">
+          <h3 class="text-lg font-extrabold text-slate-900">Daily Operations</h3>
+          <span class="text-xs font-bold text-teal-700">7 modules</span>
+        </div>
+        <div id="standardPagesGrid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4"></div>
+
+        <!-- Restricted modules -->
+        <div class="flex items-center justify-between mt-10 mb-4">
+          <h3 class="text-lg font-extrabold text-slate-900">Admin &amp; Finance</h3>
+          <span class="text-xs font-bold text-amber-700">Extra login required</span>
+        </div>
+        <div id="restrictedPagesGrid" class="grid sm:grid-cols-2 gap-3 sm:gap-4"></div>
+      </section>
+
+      <!-- ===== PICTURE ALBUM TAB ===== -->
+      <section id="albumTab" class="hidden">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+          <div>
+            <h2 class="text-2xl font-extrabold text-slate-900">Picture Album</h2>
+            <p class="text-sm text-slate-500">All saved pictures, newest first.</p>
+          </div>
+          <button onclick="photoInput.click()" class="brand-bg text-white font-bold text-sm px-5 py-3 rounded-xl">Add Pictures</button>
+        </div>
+        <p id="albumEmpty" class="bg-white rounded-2xl p-10 text-center text-slate-500">No pictures yet.</p>
+        <div id="albumGrid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3"></div>
+      </section>
+    </main>
+
+    <footer class="brand-bg text-slate-200 mt-12">
+      <div class="max-w-7xl mx-auto px-4 py-8 flex flex-col sm:flex-row justify-between gap-2 text-sm">
+        <span class="font-extrabold text-white">NurKidz Therapy Centre</span>
+        <span id="storageNote"></span>
+      </div>
+    </footer>
+  </div>
+
+  <!-- ===== 3. FULL SIZE PICTURE VIEW ===== -->
+  <div id="viewer" class="fixed inset-0 z-50 bg-black/90 hidden flex-col items-center justify-center p-4">
+    <img id="viewerImg" alt="Selected picture" class="max-h-[75vh] max-w-full rounded-xl" />
+    <p id="viewerDate" class="text-white text-sm mt-3"></p>
+    <div class="flex gap-3 mt-4">
+      <button onclick="closeViewer()" class="bg-white font-bold text-sm px-6 py-2.5 rounded-xl">Close</button>
+      <button onclick="removePhoto()" class="bg-red-600 text-white font-bold text-sm px-6 py-2.5 rounded-xl">Delete</button>
+    </div>
+  </div>
+
+  <!-- ===== 4. SECOND LOGIN (for the 2 restricted pages) ===== -->
+  <div id="secondaryAuthModal" class="fixed inset-0 z-50 bg-slate-900/70 hidden flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-sm rounded-3xl shadow-2xl p-6">
+      <h3 class="text-lg font-extrabold">Restricted Page Access</h3>
+      <p class="text-xs text-slate-500 mt-1">Enter authorized credentials to open <strong id="targetRestrictedPageName">Module</strong>.</p>
+      <form id="secondaryLoginForm" class="mt-4 space-y-3">
+        <input type="text" id="secUser" required placeholder="Admin / Finance ID" aria-label="Authorized Username" class="w-full px-4 py-3 border border-slate-200 rounded-xl text-sm" />
+        <input type="password" id="secPass" required placeholder="Password / PIN" aria-label="Password or PIN" class="w-full px-4 py-3 border border-slate-200 rounded-xl text-sm" />
+        <p id="secondaryLoginError" class="text-xs text-red-600 hidden font-semibold">Access denied. Check your credentials.</p>
+        <div class="flex gap-2">
+          <button type="button" onclick="closeSecondaryModal()" class="flex-1 py-3 border rounded-xl text-sm font-bold">Cancel</button>
+          <button type="submit" class="flex-1 py-3 bg-amber-600 text-white rounded-xl text-sm font-bold">Verify &amp; Open</button>
+        </div>
+      </form>
+      <p class="text-[11px] text-center text-slate-400 mt-4">Demo PIN: <strong>1234</strong> (any username)</p>
+    </div>
+  </div>
+
+  <script>
+    /* ===== SETTINGS ===== */
+
+    // Photo server link (your Cloudflare Worker).
+    // Empty "" = photos are saved on THIS device only.
+    const PHOTO_API = "";
+
+    // How many pictures the slideshow shows. The album keeps all of them.
+    const CAROUSEL_LIMIT = 10;
+
+    /* ===== YOUR 9 PAGES (change links here) ===== */
+    const PAGES = [
+      // 7 normal pages
+      { title: "Assessments", desc: "DP-4 Assessments", url: "https://nurkidz-dp-4assessment.pages.dev/", icon: "user-plus", color: "bg-teal-100 text-teal-700" },
+      { title: "Assessments Workers", desc: "Locked. Need Credentials", url: "https://nur-kidz-assessment-workers-dev.pages.dev/", icon: "clipboard-check", color: "bg-blue-100 text-blue-700" },
+      { title: "Panggilan", desc: "Locked. Need Credentials", url: "https://nur-kidz-panggilan.pages.dev/", icon: "book-open", color: "bg-indigo-100 text-indigo-700" },
+      { title: "Birthday Updates", desc: "Hari Jadi. Need Passwords", url: "https://nur-kidz-harijadi.pages.dev/", icon: "message-square", color: "bg-emerald-100 text-emerald-700" },
+      { title: "Pelepasan Keluar", desc: "Leaves", url: "https://nurkidz-pelepasan-keluar.pages.dev/", icon: "heart-pulse", color: "bg-rose-100 text-rose-700" },
+      { title: "Pendaftaran", desc: "New child enrollment & profiles", url: "https://nurkidz-pendaftaran.nurkidzterapycentre-84d.workers.dev/", icon: "calendar", color: "bg-purple-100 text-purple-700" },
+      { title: "Content Planner", desc: "Events, holidays & schedules", url: "https://nurkidz-content-planner.nurkidzterapycentre-84d.workers.dev/", icon: "package", color: "bg-cyan-100 text-cyan-700" },
+      // 2 restricted pages
+      { title: "Report", desc: "will be filled", url: "https://nurkidz-ax-report.pages.dev/", icon: "wallet", color: "bg-amber-100 text-amber-700", restricted: true },
+      { title: "Pengesahan Pelajar", desc: "will be filled", url: "https://nur-kidz-pengesahanpelajar.pages.dev/", icon: "shield-check", color: "bg-orange-100 text-orange-700", restricted: true }
+    ];
+
+    // Slides shown before any photo is uploaded
+    const WELCOME_SLIDES = [
+      { icon: "blocks", title: "Learning through play", bg: "linear-gradient(135deg,#0f4c5c,#14b8a6)" },
+      { icon: "palette", title: "Growing with creativity", bg: "linear-gradient(135deg,#312e81,#0891b2)" },
+      { icon: "heart-handshake", title: "Caring as one team", bg: "linear-gradient(135deg,#0b2a3c,#b45309)" }
+    ];
+
+    /* ===== GLOBAL VALUES ===== */
+    const $ = id => document.getElementById(id);
+    const photoInput = $("photoInput");
+    let photos = [];              // all photos, newest first
+    let current = 0;              // slide now showing
+    let paused = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let hovering = false;
+    let pendingRestrictedPage = null;
+    let viewing = null;           // photo open in full view
+    let session = 0;              // changes on logout
+
+    /* ===== PHOTO STORAGE: THIS DEVICE ===== */
+
+    // Open the browser database
+    function openDB() {
+      return new Promise((ok, fail) => {
+        const req = indexedDB.open("nurkidz_photos", 1);
+        req.onupgradeneeded = () => req.result.createObjectStore("photos", { keyPath: "id" });
+        req.onsuccess = () => ok(req.result);
+        req.onerror = () => fail(req.error);
+      });
+    }
+
+    // Run one database action and wait until it is finished
+    async function dbRun(mode, action) {
+      const db = await openDB();
+      return new Promise((ok, fail) => {
+        const tx = db.transaction("photos", mode);
+        const req = action(tx.objectStore("photos"));
+        tx.oncomplete = () => { db.close(); ok(req.result); };
+        tx.onerror = tx.onabort = () => { db.close(); fail(tx.error); };
+      });
+    }
+
+    /* ===== PHOTO STORAGE: CLOUDFLARE ===== */
+
+    // Send a request with the staff passcode
+    async function api(path, options = {}, code = sessionStorage.getItem("nurkidz_code")) {
+      const res = await fetch(PHOTO_API + path, { ...options, headers: { ...options.headers, Authorization: "Bearer " + encodeURIComponent(code) } });
+      if (!res.ok) throw new Error("Server error " + res.status);
+      return res;
+    }
+
+    // Get all photos, newest first
+    async function loadPhotos() {
+      const mySession = session;
+      let list;
+      if (PHOTO_API) {
+        const items = await (await api("/photos")).json();
+        list = await Promise.all(items.map(async item => {
+          // Reuse pictures that are already downloaded
+          const old = photos.find(p => p.id === item.id);
+          if (old) return old;
+          const blob = await (await api("/photos/" + item.id)).blob();
+          return { id: item.id, time: item.time, src: URL.createObjectURL(blob) };
+        }));
+      } else {
+        const rows = await dbRun("readonly", s => s.getAll());
+        list = rows.map(r => photos.find(p => p.id === r.id) || { id: r.id, time: r.time, src: URL.createObjectURL(r.blob) });
+      }
+      if (mySession !== session) return; // user logged out while loading
+      photos = list.sort((a, b) => b.time - a.time);
+      current = 0;
+      renderPhotos();
+    }
+
+    // Make a picture smaller before saving (max 1600px)
+    async function shrink(file) {
+      const img = await createImageBitmap(file);
+      const scale = Math.min(1, 1600 / Math.max(img.width, img.height));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(img.width * scale);
+      canvas.height = Math.round(img.height * scale);
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      return new Promise((ok, fail) => canvas.toBlob(b => b ? ok(b) : fail(new Error("Cannot read image")), "image/jpeg", 0.82));
+    }
+
+    // Save new pictures when the user selects them
+    photoInput.addEventListener("change", async () => {
+      const files = [...photoInput.files];
+      photoInput.value = "";
+      if (!files.length) return;
+      setStatus("Saving pictures...");
+      let saved = 0;
+      for (const file of files) {
+        try {
+          const blob = await shrink(file);
+          if (PHOTO_API) {
+            await api("/photos", { method: "POST", headers: { "Content-Type": "image/jpeg" }, body: blob });
+          } else {
+            const time = Date.now();
+            await dbRun("readwrite", s => s.put({ id: time + "-" + Math.random().toString(36).slice(2, 8), time, blob }));
+          }
+          saved++;
+        } catch (err) { console.error(err); }
+      }
+      try {
+        await loadPhotos();
+        setStatus(`${saved} of ${files.length} picture(s) saved.` + (saved < files.length ? " Please try the others again (JPG or PNG works best)." : ""));
+      } catch (err) { setStatus("Could not refresh pictures. Please reload the page."); }
+    });
+
+    // Delete the picture that is open
+    async function removePhoto() {
+      if (!viewing || !confirm("Delete this picture permanently?")) return;
+      try {
+        if (PHOTO_API) await api("/photos/" + viewing.id, { method: "DELETE" });
+        else await dbRun("readwrite", s => s.delete(viewing.id));
+        URL.revokeObjectURL(viewing.src);
+        closeViewer();
+        await loadPhotos();
+      } catch (err) { alert("Could not delete. Please try again."); }
+    }
+
+    function setStatus(text) { $("photoStatus").textContent = text; }
+
+    /* ===== SHOW PHOTOS ON SCREEN ===== */
+
+    // Create one image element
+    function makeImg(photo, className) {
+      const img = document.createElement("img");
+      img.src = photo.src;
+      img.alt = "Daily update, " + formatDate(photo.time);
+      img.className = className;
+      return img;
+    }
+
+    function formatDate(time) {
+      return new Date(time).toLocaleDateString("en-MY", { day: "numeric", month: "short", year: "numeric" });
+    }
+
+    // Draw the carousel, moving strip and album
+    function renderPhotos() {
+      const latest = photos.slice(0, CAROUSEL_LIMIT);
+      $("slides").replaceChildren();
+      $("dots").replaceChildren();
+
+      (latest.length ? latest : WELCOME_SLIDES).forEach((item, i) => {
+        const slide = document.createElement("div");
+        slide.className = "slide";
+        if (latest.length) {
+          // Blurred background fills the space, so the full photo is not cut
+          slide.append(
+            makeImg(item, "absolute inset-0 w-full h-full object-cover blur-2xl opacity-50"),
+            makeImg(item, "moving relative w-full h-full object-contain")
+          );
+          const label = document.createElement("span");
+          label.className = "absolute left-4 bottom-9 bg-black/60 text-white text-xs font-bold px-3 py-1.5 rounded-full";
+          label.textContent = formatDate(item.time);
+          slide.append(label);
+        } else {
+          slide.innerHTML = `<div class="moving w-full h-full flex flex-col items-center justify-center text-white text-center px-12" style="background:${item.bg}">
+            <i data-lucide="${item.icon}" class="w-20 h-20 mb-5"></i>
+            <p class="text-2xl sm:text-4xl font-extrabold">${item.title}</p>
+            <p class="text-sm mt-3 text-white/80">Click here to add today's picture</p></div>`;
+        }
+        $("slides").append(slide);
+
+        const dot = document.createElement("button");
+        dot.setAttribute("aria-label", "Picture " + (i + 1));
+        dot.onclick = () => showSlide(i);
+        $("dots").append(dot);
+      });
+
+      $("photoCount").textContent = `${latest.length} / ${CAROUSEL_LIMIT} in slideshow`;
+
+      // Moving strip: the list is added twice so it loops smoothly
+      $("stripBox").classList.toggle("hidden", latest.length < 4);
+      $("photoStrip").replaceChildren(...[...latest, ...latest].map(p => makeImg(p, "w-52 h-32 object-cover rounded-xl mr-3")));
+
+      // Album
+      $("albumEmpty").classList.toggle("hidden", photos.length > 0);
+      $("albumGrid").replaceChildren(...photos.map(p => {
+        const btn = document.createElement("button");
+        btn.className = "card bg-white p-2 rounded-2xl border border-slate-200 text-left";
+        const date = document.createElement("span");
+        date.className = "block text-xs font-semibold text-slate-500 mt-2";
+        date.textContent = formatDate(p.time);
+        btn.append(makeImg(p, "w-full aspect-square object-cover rounded-xl"), date);
+        btn.onclick = () => openViewer(p);
+        return btn;
+      }));
+
+      lucide.createIcons();
+      showSlide(current);
+    }
+
+    // Show one slide
+    function showSlide(n) {
+      const slides = [...$("slides").children];
+      current = (n + slides.length) % slides.length;
+      slides.forEach((s, i) => s.classList.toggle("active", i === current));
+      [...$("dots").children].forEach((d, i) => d.className = "h-2 rounded-full transition-all " + (i === current ? "w-6 bg-white" : "w-2 bg-white/50"));
+    }
+
+    function moveSlide(step) { showSlide(current + step); }
+
+    function togglePause() {
+      paused = !paused;
+      $("pauseBtn").textContent = paused ? "Play" : "Pause";
+    }
+
+    // Change slide every 5 seconds
+    setInterval(() => { if (!paused && !hovering && !document.hidden) moveSlide(1); }, 5000);
+    $("carousel").addEventListener("pointerenter", e => { if (e.pointerType === "mouse") hovering = true; });
+    $("carousel").addEventListener("pointerleave", () => hovering = false);
+
+    // Click the carousel to add a picture
+    $("slides").addEventListener("click", () => photoInput.click());
+    $("slides").addEventListener("keydown", e => {
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); photoInput.click(); }
+    });
+
+    // Swipe left or right on phones
+    let touchX = 0;
+    $("carousel").addEventListener("touchstart", e => touchX = e.touches[0].clientX, { passive: true });
+    $("carousel").addEventListener("touchend", e => {
+      const move = e.changedTouches[0].clientX - touchX;
+      if (Math.abs(move) > 50) { e.preventDefault(); moveSlide(move > 0 ? -1 : 1); }
+    });
+
+    function openViewer(photo) {
+      viewing = photo;
+      $("viewerImg").src = photo.src;
+      $("viewerDate").textContent = formatDate(photo.time);
+      $("viewer").classList.replace("hidden", "flex");
+    }
+
+    function closeViewer() {
+      viewing = null;
+      $("viewer").classList.replace("flex", "hidden");
+    }
+
+    /* ===== MENU AND TABS ===== */
+
+    // Switch between Home and Picture Album
+    function showTab(name) {
+      $("homeTab").classList.toggle("hidden", name !== "home");
+      $("albumTab").classList.toggle("hidden", name !== "album");
+      document.querySelectorAll("[data-tab]").forEach(b => {
+        b.classList.toggle("bg-white", b.dataset.tab === name);
+        b.classList.toggle("shadow", b.dataset.tab === name);
+      });
+      window.scrollTo(0, 0);
+    }
+
+    // Open or close the side menu
+    function toggleDrawer() {
+      const closed = $("navDrawer").classList.toggle("-translate-x-full");
+      $("navDrawer").classList.toggle("invisible", closed);
+      $("drawerBackdrop").classList.toggle("hidden", closed);
+    }
+
+    // Create the page cards and menu links
+    function renderNavigation() {
+      PAGES.forEach(page => {
+        const lock = page.restricted ? '<i data-lucide="lock" class="w-4 h-4 text-amber-600 ml-auto shrink-0"></i>' : "";
+
+        const link = document.createElement("button");
+        link.className = "w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left text-sm font-medium hover:bg-slate-100";
+        link.innerHTML = `<span class="w-8 h-8 rounded-lg ${page.color} flex items-center justify-center shrink-0"><i data-lucide="${page.icon}" class="w-4 h-4"></i></span><span>${page.title}</span>${lock}`;
+        link.onclick = () => { toggleDrawer(); openPage(page); };
+        $("drawerNavList").append(link);
+
+        const card = document.createElement("button");
+        card.className = "card bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 text-left flex flex-col";
+        card.innerHTML = `<span class="flex items-start w-full"><span class="w-12 h-12 rounded-xl ${page.color} flex items-center justify-center"><i data-lucide="${page.icon}" class="w-6 h-6"></i></span>${lock}</span>
+          <span class="font-bold text-slate-900 mt-4 text-sm sm:text-base">${page.title}</span>
+          <span class="text-xs text-slate-500 mt-1">${page.desc}</span>
+          <span class="text-xs font-bold text-teal-700 mt-4">Open module &rarr;</span>`;
+        card.onclick = () => openPage(page);
+        $(page.restricted ? "restrictedPagesGrid" : "standardPagesGrid").append(card);
+      });
+    }
+
+    // Open a page. Restricted pages ask for a second login.
+    function openPage(page) {
+      if (!page.restricted) { window.location.href = page.url; return; }
+      pendingRestrictedPage = page;
+      $("targetRestrictedPageName").textContent = page.title;
+      $("secondaryLoginError").classList.add("hidden");
+      $("secondaryLoginForm").reset();
+      $("secondaryAuthModal").classList.remove("hidden");
+    }
+
+    function closeSecondaryModal() {
+      $("secondaryAuthModal").classList.add("hidden");
+      pendingRestrictedPage = null;
+    }
+
+    /* ===== LOGIN ===== */
+
+    // Main login
+    $("primaryLoginForm").addEventListener("submit", async e => {
+      e.preventDefault();
+      const user = $("staffUser").value.trim();
+      const pass = $("staffPass").value;
+      if (!user || !pass.trim()) return;
+      $("primaryLoginError").classList.add("hidden");
+
+      // With a photo server, the password must match the staff passcode
+      if (PHOTO_API) {
+        try { await api("/photos", {}, pass); }
+        catch (err) { $("primaryLoginError").classList.remove("hidden"); return; }
+        sessionStorage.setItem("nurkidz_code", pass);
+      }
+      sessionStorage.setItem("nurkidz_staff_user", user);
+      $("primaryLoginForm").reset();
+      checkPrimarySession();
+    });
+
+    // Second login (DEMO ONLY: this PIN is not secure)
+    $("secondaryLoginForm").addEventListener("submit", e => {
+      e.preventDefault();
+      if ($("secUser").value.trim() && $("secPass").value.trim() === "1234" && pendingRestrictedPage) {
+        sessionStorage.setItem("nurkidz_admin_verified", "true");
+        window.location.href = pendingRestrictedPage.url;
+      } else {
+        $("secondaryLoginError").classList.remove("hidden");
+      }
+    });
+
+    // Show the login screen or the website
+    function checkPrimarySession() {
+      const user = sessionStorage.getItem("nurkidz_staff_user");
+      $("mainLoginScreen").classList.toggle("hidden", !!user);
+      $("appShell").classList.toggle("hidden", !user);
+      if (!user) return;
+      $("loggedInUserBadge").textContent = user;
+      $("welcomeGreeting").textContent = `Hello, ${user}!`;
+      showTab("home");
+      loadPhotos().catch(() => setStatus("Could not load pictures. Please reload or sign in again."));
+    }
+
+    function logoutPrimary() {
+      sessionStorage.clear();
+      location.reload(); // clears pictures from the screen and memory
+    }
+
+    /* ===== START THE WEBSITE ===== */
+    document.addEventListener("DOMContentLoaded", () => {
+      renderNavigation();
+      $("todayDate").textContent = new Date().toLocaleDateString("en-MY", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+      $("storageNote").textContent = PHOTO_API ? "Photos: shared staff storage" : "Photos: saved on this device only";
+      $("demoNote").classList.toggle("hidden", !!PHOTO_API);
+      if (paused) $("pauseBtn").textContent = "Play";
+      renderPhotos();
+      checkPrimarySession();
+    });
+  </script>
+</body>
+</html>
